@@ -6,6 +6,7 @@ import styles from "./css/Header.module.scss";
 import { useModal } from "../contexts/ModelContext";
 import AddModel from "../modals/AddModel";
 import AddScene from "../modals/AddScene";
+import AddAlbum from "../modals/AddAlbum";
 
 // ─── Shared + dropdown ────────────────────────────────────────────────────────
 function AddDropdown() {
@@ -61,12 +62,23 @@ function AddDropdown() {
                         </span>
                         <span className={styles["add-menu__item-label"]}>Add Model</span>
                     </button>
+                    <button className={styles["add-menu__item"]} onClick={() => trigger("addAlbum")}>
+                        <span className={styles["add-menu__item-icon"]}>
+                            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"                            >
+                                <rect x="1" y="3" width="14" height="10" rx="1.5" />
+                                <circle cx="5" cy="6.5" r="1" />
+                                <path d="M2.5 11.5 6 8.5l2.5 2 2-1.5 3 2.5" />
+                            </svg>
+                        </span>
+                        <span className={styles["add-menu__item-label"]}>Add Album</span>
+                    </button>
                 </div>
             </div>
 
             {/* ═════════ MODALS */}
             {modal?.type === "addScene" && <AddScene onClose={closeModal} />}
             {modal?.type === "addModel" && <AddModel onClose={closeModal} />}
+            {modal?.type === "addAlbum" && <AddAlbum onClose={closeModal} />}
         </>
     );
 }
@@ -108,6 +120,9 @@ export function HeaderWithSearch({ search = "", onSearchChange }) {
                     <Link to="/models" className={styles["nav__link"]}>Models</Link>
                 </li>
                 <li className={styles["nav__link-item"]}>
+                    <Link to="/gallery" className={styles["nav__link"]}>Gallery</Link>
+                </li>
+                <li className={styles["nav__link-item"]}>
                     <AddDropdown />
                 </li>
             </ul>
@@ -133,6 +148,9 @@ export function HeaderPlain() {
                 </li>
                 <li className={styles["nav__link-item"]}>
                     <Link to="/models" className={styles["nav__link"]}>Models</Link>
+                </li>
+                <li className={styles["nav__link-item"]}>
+                    <Link to="/gallery" className={styles["nav__link"]}>Gallery</Link>
                 </li>
                 <li className={styles["nav__link-item"]}>
                     <AddDropdown />

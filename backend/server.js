@@ -6,6 +6,7 @@ import dotenv from "dotenv";
 
 import sceneRoutes from "./routes/scenes.js";
 import modelRoutes from "./routes/models.js";
+import albumRoutes from "./routes/albums.js";
 
 dotenv.config();
 
@@ -17,6 +18,7 @@ app.use(cors());
 app.use("/api/storage", express.static("storage"));
 app.use("/api/scenes", sceneRoutes);
 app.use("/api/models", modelRoutes);
+app.use("/api/albums", albumRoutes);
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));

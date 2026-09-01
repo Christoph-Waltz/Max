@@ -1,0 +1,153 @@
+/* ─── Loading / error states ─────────────────────────────────────────────── */
+.state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    min-height: 60vh;
+    padding: 40px;
+
+    &__ring {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        border: 1px solid var(--border);
+        border-top-color: var(--text-sage);
+        animation: spin 1.2s linear infinite;
+    }
+
+    &__progress {
+        font-family: var(--font-body);
+        font-size: 11px;
+        font-weight: 300;
+        letter-spacing: 1.5px;
+        color: var(--text-dim);
+    }
+
+    &--err p {
+        font-family: var(--font-body);
+        font-size: 13px;
+        font-weight: 300;
+        color: var(--text-dim);
+        letter-spacing: 0.5px;
+    }
+
+    &__back {
+        font-family: var(--font-body);
+        font-size: 12px;
+        color: var(--text-sage);
+        text-decoration: none;
+
+        &:hover {
+            text-decoration: underline;
+        }
+    }
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* ─── Hero — board image, shown in full at its natural aspect ratio;
+   no crop, no fade, no text (the image carries the intro) ────────────────── */
+.hero {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+/* ─── Gallery section ─────────────────────────────────────────────────────── */
+.gallery {
+    width: 88%;
+    max-width: 1800px;
+    margin: 0 auto;
+    padding: 40px 0 100px;
+    min-height: 30vh;
+
+    &__empty {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        padding-top: 80px;
+
+        &-glyph {
+            font-family: var(--font-heading);
+            font-size: 56px;
+            font-weight: 300;
+            color: var(--border-hov);
+            line-height: 1;
+        }
+
+        &-text {
+            font-family: var(--font-body);
+            font-size: 13px;
+            font-weight: 300;
+            color: var(--text-dim);
+            letter-spacing: 1px;
+        }
+    }
+}
+
+/* ─── Justified rows — height computed in JS per row (see Album.jsx) so a
+   run of images fills the container edge-to-edge exactly; width/height are
+   set inline per item, this just lays out the flex structure ─────────────── */
+.justified {
+    display: flex;
+    flex-direction: column;
+    gap: 8px; // must match ROW_GAP in Album.jsx (vertical spacing between rows)
+
+    &__row {
+        display: flex;
+        gap: 8px; // must match ROW_GAP in Album.jsx — the row-height math
+        // assumes exactly this many px go to gaps, not image content
+    }
+
+    &__item {
+        flex: 0 0 auto;
+        display: block;
+        border: none;
+        padding: 0;
+        border-radius: 4px;
+        overflow: hidden;
+        cursor: zoom-in;
+        text-decoration: none;
+        background: var(--surface);
+        opacity: 0;
+        animation: rise 0.4s ease forwards;
+        animation-delay: calc(var(--i, 0) * 0.03s);
+
+        img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover; // safety net for sub-pixel rounding only —
+            // width/height are already derived from the
+            // image's own ratio, so this rarely crops
+            // anything visible
+            display: block;
+            transition: transform 0.4s ease, filter 0.3s ease;
+            cursor: pointer;
+        }
+
+        &:hover img {
+            transform: scale(1.03);
+            filter: brightness(1.04);
+        }
+    }
+}
+
+@keyframes rise {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}

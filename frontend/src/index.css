@@ -1,7 +1,7 @@
 /* ─── Import fonts ───────────────────────────────────────────────────────── */
 @font-face {
-  font-family: 'Adamina';
-  src: url('./assets/fonts/Adamina.ttf') format('truetype');
+  font-family: 'Merriweather';
+  src: url('./assets/fonts/Merriweather.ttf') format('truetype');
 }
 
 @font-face {
@@ -29,7 +29,7 @@
   --text-rose: #c97a7a;
   --footer-bg: #0a0a0a;
 
-  --font-heading: 'Adamina', Georgia, serif;
+  --font-heading: 'Merriweather', Georgia, serif;
   --font-body: 'Bricolage Grotesque', system-ui, sans-serif;
   --font-fancy: 'Royale', Georgia, serif;
 }
