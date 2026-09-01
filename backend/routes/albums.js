@@ -41,7 +41,7 @@ function listImages(albumId) {
         .readdirSync(imagesFolder, { withFileTypes: true })
         .filter(f => f.isFile() && IMAGE_EXT.has(path.extname(f.name).toLowerCase()))
         .map(f => f.name)
-        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true })); // 001, 002, ... 010
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
     return files.map((filename, index) => ({
         id: `${albumId}/${filename}`,
