@@ -234,7 +234,7 @@
 /* ─── Grid ───────────────────────────────────────────────────────────────── */
 .scenes-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 28px 14px;
   padding-top: 44px;
 }
@@ -341,7 +341,7 @@
 
     &-title {
       font-family: var(--font-body);
-      font-size: 14px;
+      font-size: 15px;
       font-weight: normal;
       color: var(--text-sec);
       line-height: 1.5;
@@ -351,7 +351,7 @@
     &-models {
       display: block;
       font-family: var(--font-body);
-      font-size: 11px;
+      font-size: 12px;
       letter-spacing: 0.5px;
       color: var(--text-dim);
       margin-top: 3px;

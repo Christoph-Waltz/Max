@@ -296,10 +296,6 @@ export default function ModelPage() {
           <div className={styles["hero__bg-fade"]} />
         </div>
         <div className={styles["hero__content"]}>
-          <div className={styles["hero__content-eyeline"]}>
-            <span className={styles["hero__content-eyeline-dash"]} />
-            <span className={styles["hero__content-eyeline-label"]}>Model profile</span>
-          </div>
           <h1 className={styles["hero__content-name"]}>{model.name}</h1>
           <p className={styles["hero__content-bio"]}>
             Filled with stunning visuals that showcase her versatility — whether it's

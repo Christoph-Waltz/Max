@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import axios from "axios";
 import { Link, useSearchParams } from "react-router-dom";
 import { HeaderWithSearch } from "../components/Header";
@@ -7,38 +7,192 @@ import favicon from "../assets/favicon.png";
 import styles from "./css/Models.module.scss";
 
 const LETTERS = ["All", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"];
-const TYPES = ["babe", "milf", "petite"];
-const RANKS = ["mature", "naughty", "slut"];
+const cap = v => v.charAt(0).toUpperCase() + v.slice(1);
+
+const TYPES = ["babe", "milf", "petite"].map(v => [v, cap(v)]);
+const RANKS = ["mature", "naughty", "slut"].map(v => [v, cap(v)]);
 const BOOBS = [["big", "Big tits"], ["natural", "Natural"], ["small", "Small"]];
 const PUSSY_OPTS = [["clean", "Clean"], ["bush", "Bush"], ["hairy", "Hairy"]];
 const ASS_OPTS = [["fat", "Fat ass"], ["big", "Big ass"], ["tiny", "Tiny ass"]];
+const SORTS = [["alpha", "Alphabetical"], ["modified", "Date modified"], ["scenes", "Number of scenes"]];
+const PAGE_SIZE = 18; // 3 rows at 6 columns
+const DIRS = [["asc", "Ascending"], ["desc", "Descending"]];
+// direction applied when a sort option is first picked (user can flip it afterwards)
+const DEFAULT_DIR = { alpha: "asc", modified: "desc", scenes: "desc" };
 
-// ─── Folder accordion ─────────────────────────────────────────────────────────
-function Folder({ title, children }) {
+// ─── Dropdown pill ────────────────────────────────────────────────────────────
+function FilterDropdown({ title, value, options, name, onToggle }) {
     const [open, setOpen] = useState(false);
+    const ref = useRef(null);
+
+    // Close on outside click / Escape
+    useEffect(() => {
+        if (!open) return;
+        const onDown = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+        const onKey = e => { if (e.key === "Escape") setOpen(false); };
+        document.addEventListener("mousedown", onDown);
+        document.addEventListener("keydown", onKey);
+        return () => {
+            document.removeEventListener("mousedown", onDown);
+            document.removeEventListener("keydown", onKey);
+        };
+    }, [open]);
+
+    const selected = options.find(([v]) => v === value);
+
     return (
-        <div className={styles["folder"]}>
+        <div className={styles["dropdown"]} ref={ref}>
             <button
-                className={styles["folder__header"]}
+                className={`${styles["dropdown__btn"]} ${selected ? styles["dropdown__btn--active"] : ""} ${open ? styles["dropdown__btn--open"] : ""}`}
                 onClick={() => setOpen(o => !o)}
+                aria-haspopup="listbox"
+                aria-expanded={open}
             >
-                <span className={`${styles["folder__header-arrow"]} ${open ? styles["folder__header-arrow--open"] : ""}`}>
-                    ▶
-                </span>
-                <span className={styles["folder__header-title"]}>{title}</span>
+                <span>{title}</span>
+                {selected && <span className={styles["dropdown__btn-value"]}>{selected[1]}</span>}
+                <svg className={styles["dropdown__btn-chevron"]} viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M2 3.5 5 6.5 8 3.5" />
+                </svg>
             </button>
-            <ul className={`${styles["folder__list"]} ${open ? styles["folder__list--open"] : ""}`}>
-                {children}
-            </ul>
+
+            {open && (
+                <ul className={styles["dropdown__menu"]} role="listbox" onClick={() => setOpen(false)}>
+                    {options.map(([v, l]) => (
+                        <FilterItem key={v} label={l} name={name} value={v} checked={value === v} onToggle={onToggle} />
+                    ))}
+                </ul>
+            )}
         </div>
     );
 }
 
-// ─── Filter item ──────────────────────────────────────────────────────────────
+// ─── Sort dropdown (own column on the right of the bar) ───────────────────────
+function SortDropdown({ sort, dir, onSort, onDir }) {
+    const [open, setOpen] = useState(false);
+    const ref = useRef(null);
+
+    useEffect(() => {
+        if (!open) return;
+        const onDown = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+        const onKey = e => { if (e.key === "Escape") setOpen(false); };
+        document.addEventListener("mousedown", onDown);
+        document.addEventListener("keydown", onKey);
+        return () => {
+            document.removeEventListener("mousedown", onDown);
+            document.removeEventListener("keydown", onKey);
+        };
+    }, [open]);
+
+    const selected = SORTS.find(([v]) => v === sort);
+
+    return (
+        <div className={styles["bar__sort"]}>
+            <div className={styles["dropdown"]} ref={ref}>
+                <button
+                    className={`${styles["dropdown__btn"]} ${selected ? styles["dropdown__btn--active"] : ""} ${open ? styles["dropdown__btn--open"] : ""}`}
+                    onClick={() => setOpen(o => !o)}
+                    aria-haspopup="listbox"
+                    aria-expanded={open}
+                >
+                    <svg className={styles["dropdown__btn-icon"]} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
+                        <line x1="2" y1="4" x2="14" y2="4" />
+                        <line x1="4" y1="8" x2="12" y2="8" />
+                        <line x1="6" y1="12" x2="10" y2="12" />
+                    </svg>
+                    <span>{selected ? selected[1] : "Sort"}</span>
+                    {selected && <span className={styles["dropdown__btn-value"]}>{dir === "asc" ? "↑" : "↓"}</span>}
+                </button>
+
+                {open && (
+                    <ul className={`${styles["dropdown__menu"]} ${styles["dropdown__menu--right"]}`} role="listbox">
+                        <li className={styles["dropdown__label"]}>Sort by</li>
+                        {SORTS.map(([v, l]) => (
+                            <FilterItem
+                                key={v}
+                                label={l}
+                                name="sort"
+                                value={v}
+                                checked={sort === v}
+                                onToggle={(_, val) => onSort(sort === val ? "" : val)}
+                            />
+                        ))}
+
+                        <li className={styles["dropdown__divider"]} role="separator" />
+
+                        <li className={styles["dropdown__label"]}>Order</li>
+                        {DIRS.map(([v, l]) => (
+                            <FilterItem
+                                key={v}
+                                label={l}
+                                name="dir"
+                                value={v}
+                                checked={dir === v}
+                                onToggle={(_, val) => onDir(val)}
+                            />
+                        ))}
+                    </ul>
+                )}
+            </div>
+        </div>
+    );
+}
+
+// ─── Pagination: « 5 6 [7] 8 9 » (« / » jump to first / last) ─────────────────
+function Pagination({ page, totalPages, onChange }) {
+    if (totalPages <= 1) return null;
+
+    const start = Math.max(1, Math.min(page - 2, totalPages - 4));
+    const end = Math.min(totalPages, start + 4);
+    const pages = Array.from({ length: end - start + 1 }, (_, i) => start + i);
+
+    return (
+        <nav className={styles["pagination"]} aria-label="Pagination">
+            <button
+                className={styles["pagination__btn"]}
+                onClick={() => onChange(1)}
+                disabled={page === 1}
+                aria-label="First page"
+            >
+                <svg className={styles["pagination__icon"]} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
+                    <path d="M9 4 3 10l6 6" />
+                    <path d="M17 4l-6 6 6 6" />
+                </svg>
+            </button>
+
+            {pages.map(p => (
+                <button
+                    key={p}
+                    className={`${styles["pagination__btn"]} ${p === page ? styles["pagination__btn--active"] : ""}`}
+                    onClick={() => onChange(p)}
+                    aria-current={p === page ? "page" : undefined}
+                    aria-label={`Page ${p}`}
+                >
+                    {p}
+                </button>
+            ))}
+
+            <button
+                className={styles["pagination__btn"]}
+                onClick={() => onChange(totalPages)}
+                disabled={page === totalPages}
+                aria-label="Last page"
+            >
+                <svg className={styles["pagination__icon"]} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
+                    <path d="M3 4l6 6-6 6" />
+                    <path d="M11 4l6 6-6 6" />
+                </svg>
+            </button>
+        </nav>
+    );
+}
+
+// ─── Filter item (menu row / flag chip content) ───────────────────────────────
 function FilterItem({ label, name, value, type = "radio", checked, onToggle }) {
     return (
         <li
             className={styles["filter-item"]}
+            role="option"
+            aria-selected={checked}
             onClick={() => onToggle(name, value)}
         >
             <span className={`${styles["filter-item__indicator"]} ${styles[`filter-item__indicator--${type}`]} ${checked ? styles["filter-item__indicator--checked"] : ""}`} />
@@ -49,25 +203,39 @@ function FilterItem({ label, name, value, type = "radio", checked, onToggle }) {
     );
 }
 
+// ─── Flag chip (Tattoo / Piercing / Clean) ────────────────────────────────────
+function FlagChip({ label, name, checked, onToggle }) {
+    return (
+        <button
+            className={`${styles["chip"]} ${checked ? styles["chip--active"] : ""}`}
+            onClick={() => onToggle(name, name)}
+            aria-pressed={checked}
+        >
+            {label}
+        </button>
+    );
+}
+
 // ─── Model card ───────────────────────────────────────────────────────────────
-function ModelCard({ model, index = 0 }) {
+function ModelCard({ model }) {
+    const scenes = model.sceneId?.length ?? 0;
     return (
         <Link
             className={styles["model-card"]}
             to={`/model/${encodeURIComponent(model.name)}`}
-            style={{ "--i": index % 24 }}
         >
-            <div className={styles["model-card__img"]}>
-                <img
-                    src={model.portrait}
-                    alt={model.name}
-                    className={styles["model-card__img-photo"]}
-                    loading="lazy"
-                />
-                <div className={styles["model-card__img-gradient"]} />
-            </div>
-            <div className={styles["model-card__foot"]}>
-                <span className={styles["model-card__foot-name"]}>{model.name}</span>
+            <img
+                src={model.portrait}
+                alt={model.name}
+                className={styles["model-card__photo"]}
+                loading="lazy"
+            />
+            <div className={styles["model-card__shade"]} />
+            <div className={styles["model-card__info"]}>
+                <span className={styles["model-card__name"]}>{model.name}</span>
+                <span className={styles["model-card__meta"]}>
+                    {scenes === 0 ? "No scenes" : `${scenes} ${scenes === 1 ? "scene" : "scenes"}`}
+                </span>
             </div>
         </Link>
     );
@@ -90,6 +258,9 @@ export default function ModelsPage() {
     const [tattoo, setTattoo] = useState(searchParams.get("tattoo") === "1");
     const [piercing, setPiercing] = useState(searchParams.get("piercing") === "1");
     const [clean, setClean] = useState(searchParams.get("clean") === "1");
+    const [page, setPage] = useState(Math.max(1, parseInt(searchParams.get("page"), 10) || 1));
+    const [sort, setSort] = useState(searchParams.get("sort") ?? "");
+    const [dir, setDir] = useState(searchParams.get("dir") === "desc" ? "desc" : (searchParams.get("sort") ? DEFAULT_DIR[searchParams.get("sort")] ?? "asc" : "asc"));
 
     // ── Title work & Fetch ─────────────────────────────────────────────────────
     useEffect(() => {
@@ -118,8 +289,10 @@ export default function ModelsPage() {
         if (tattoo) params.tattoo = "1";
         if (piercing) params.piercing = "1";
         if (clean) params.clean = "1";
+        if (sort) { params.sort = sort; params.dir = dir; }
+        if (page > 1) params.page = String(page);
         setSearchParams(params, { replace: true });
-    }, [search, letter, type, rank, boobs, pussy, ass, tattoo, piercing, clean, setSearchParams]);
+    }, [search, letter, type, rank, boobs, pussy, ass, tattoo, piercing, clean, sort, dir, page, setSearchParams]);
 
     const handleSearch = e => {
         setSearch(e.target.value);
@@ -147,6 +320,7 @@ export default function ModelsPage() {
     const clearAll = () => {
         setSearch(""); setType(""); setRank(""); setBoobs(""); setPussy(""); setAss("");
         setTattoo(false); setPiercing(false); setClean(false); setLetter("All");
+        setSort(""); setDir("asc");
     };
 
     // ── Filter ─────────────────────────────────────────────────────────────────
@@ -164,7 +338,45 @@ export default function ModelsPage() {
         return true;
     });
 
-    const hasFilters = letter !== "All" || type || rank || boobs || pussy || ass || tattoo || piercing || clean || search;
+    // ── Sort (applies to the filtered results only) ────────────────────────────
+    const mul = dir === "desc" ? -1 : 1;
+    const sorted = [...filtered].sort((a, b) => {
+        let r = 0;
+        if (sort === "alpha") r = a.name.localeCompare(b.name) * mul;
+        else if (sort === "modified") r = (new Date(a.updatedAt) - new Date(b.updatedAt)) * mul;
+        else if (sort === "scenes") r = ((a.sceneId?.length ?? 0) - (b.sceneId?.length ?? 0)) * mul;
+        return r || (sort ? a.name.localeCompare(b.name) : 0);
+    });
+
+    // ── Pagination ─────────────────────────────────────────────────────────────
+    // Any change to filters / search / letter / sort sends us back to page 1
+    const filterKey = JSON.stringify([search, letter, type, rank, boobs, pussy, ass, tattoo, piercing, clean, sort, dir]);
+    const [prevKey, setPrevKey] = useState(filterKey);
+    if (prevKey !== filterKey) {
+        setPrevKey(filterKey);
+        setPage(1);
+    }
+
+    const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
+    const currentPage = Math.min(page, totalPages);
+    const paged = sorted.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+    // A stale ?page= beyond the last page (once data has loaded) snaps back
+    useEffect(() => {
+        if (!loading && page > totalPages) setPage(totalPages);
+    }, [loading, page, totalPages]);
+
+    const goToPage = p => {
+        setPage(p);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    const handleSort = value => {
+        setSort(value);
+        if (value) setDir(DEFAULT_DIR[value]);
+    };
+
+    const hasFilters = letter !== "All" || type || rank || boobs || pussy || ass || tattoo || piercing || clean || search || sort;
 
     return (
         <>
@@ -172,95 +384,53 @@ export default function ModelsPage() {
 
             <div className={styles["page"]}>
 
-                {/* ══════════════════════════════════ SIDEBAR */}
-                <aside className={styles["sidebar"]}>
+                {/* ══════════════════════════════════ FILTER BAR */}
+                <div className={styles["bar"]}>
+                  <div className={styles["bar__main"]}>
+                    <div className={styles["bar__row"]}>
+                        <div className={styles["bar__count"]}>
+                            <span className={styles["bar__count-num"]}>{loading ? "—" : filtered.length}</span>
+                            <span className={styles["bar__count-label"]}>
+                                {filtered.length === 1 ? "model" : "models"}
+                            </span>
+                        </div>
 
-                    <div className={styles["sidebar__count"]}>
-                        <span className={styles["sidebar__count-num"]}>
-                            {loading ? "—" : filtered.length}
-                        </span>
-                        <span className={styles["sidebar__count-label"]}>
-                            {filtered.length === 1 ? "model" : "models"}
-                        </span>
+                        <div className={styles["bar__filters"]}>
+                            <FilterDropdown title="Type" name="type" value={type} options={TYPES} onToggle={toggleRadio} />
+                            <FilterDropdown title="Rank" name="rank" value={rank} options={RANKS} onToggle={toggleRadio} />
+                            <FilterDropdown title="Boobs" name="tits" value={boobs} options={BOOBS} onToggle={toggleRadio} />
+                            <FilterDropdown title="Pussy" name="pussy" value={pussy} options={PUSSY_OPTS} onToggle={toggleRadio} />
+                            <FilterDropdown title="Ass" name="ass" value={ass} options={ASS_OPTS} onToggle={toggleRadio} />
+
+                            <span className={styles["bar__sep"]} />
+
+                            <FlagChip label="Tattoo" name="tattoo" checked={tattoo} onToggle={toggleRadio} />
+                            <FlagChip label="Piercing" name="piercing" checked={piercing} onToggle={toggleRadio} />
+                            <FlagChip label="Clean" name="clean" checked={clean} onToggle={toggleRadio} />
+
+                            {hasFilters && (
+                                <button className={styles["bar__clear"]} onClick={clearAll}>
+                                    Clear all
+                                </button>
+                            )}
+                        </div>
                     </div>
 
-                    <div className={styles["sidebar__divider"]} />
-
-                    <div className={styles["sidebar__letters"]}>
+                    <div className={styles["bar__letters"]}>
                         {LETTERS.map(l => (
                             <button
                                 key={l}
-                                className={`${styles["sidebar__letters-btn"]} ${l === "All" ? styles["sidebar__letters-btn--all"] : ""} ${letter === l ? styles["sidebar__letters-btn--active"] : ""}`}
+                                className={`${styles["bar__letters-btn"]} ${letter === l ? styles["bar__letters-btn--active"] : ""}`}
                                 onClick={() => setLetter(l)}
                             >
                                 {l}
                             </button>
                         ))}
                     </div>
+                  </div>
 
-                    <div className={styles["sidebar__divider"]} />
-
-                    <div className={styles["sidebar__filters"]}>
-                        <Folder title="Type">
-                            {TYPES.map(v => (
-                                <FilterItem
-                                    key={v}
-                                    label={v.charAt(0).toUpperCase() + v.slice(1)}
-                                    name="type" value={v}
-                                    checked={type === v}
-                                    onToggle={toggleRadio}
-                                />
-                            ))}
-                        </Folder>
-
-                        <Folder title="Rank">
-                            {RANKS.map(v => (
-                                <FilterItem
-                                    key={v}
-                                    label={v.charAt(0).toUpperCase() + v.slice(1)}
-                                    name="rank" value={v}
-                                    checked={rank === v}
-                                    onToggle={toggleRadio}
-                                />
-                            ))}
-                        </Folder>
-
-                        <Folder title="Boobs">
-                            {BOOBS.map(([v, l]) => (
-                                <FilterItem key={v} label={l} name="tits" value={v} checked={boobs === v} onToggle={toggleRadio} />
-                            ))}
-                        </Folder>
-
-                        <Folder title="Pussy">
-                            {PUSSY_OPTS.map(([v, l]) => (
-                                <FilterItem key={v} label={l} name="pussy" value={v} checked={pussy === v} onToggle={toggleRadio} />
-                            ))}
-                        </Folder>
-
-                        <Folder title="Ass">
-                            {ASS_OPTS.map(([v, l]) => (
-                                <FilterItem key={v} label={l} name="ass" value={v} checked={ass === v} onToggle={toggleRadio} />
-                            ))}
-                        </Folder>
-                    </div>
-
-                    <div className={styles["sidebar__divider"]} />
-
-                    <div className={styles["sidebar__flags"]}>
-                        <FilterItem label="Tattoo" name="tattoo" value="tattoo" type="checkbox" checked={tattoo} onToggle={toggleRadio} />
-                        <FilterItem label="Piercing" name="piercing" value="piercing" type="checkbox" checked={piercing} onToggle={toggleRadio} />
-                        <FilterItem label="Clean" name="clean" value="clean" type="checkbox" checked={clean} onToggle={toggleRadio} />
-                    </div>
-
-                    <div className={styles["sidebar__divider"]} />
-
-                    {hasFilters && (
-                        <button className={styles["sidebar__clear"]} onClick={clearAll}>
-                            Clear all
-                        </button>
-                    )}
-
-                </aside>
+                  <SortDropdown sort={sort} dir={dir} onSort={handleSort} onDir={setDir} />
+                </div>
 
                 {/* ══════════════════════════════════ MAIN GRID */}
                 <main className={styles["main"]}>
@@ -282,10 +452,13 @@ export default function ModelsPage() {
                     )}
                     {!loading && !error && filtered.length > 0 && (
                         <div className={styles["model-grid"]}>
-                            {filtered.map((m, i) => (
-                                <ModelCard key={m.name} model={m} index={i} />
+                            {paged.map(m => (
+                                <ModelCard key={m.name} model={m} />
                             ))}
                         </div>
+                    )}
+                    {!loading && !error && filtered.length > 0 && (
+                        <Pagination page={currentPage} totalPages={totalPages} onChange={goToPage} />
                     )}
                 </main>
 

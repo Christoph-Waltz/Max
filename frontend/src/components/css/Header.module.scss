@@ -75,7 +75,6 @@
 // ── nav--plain  [left] [logo★center] [links] ──────────────────
 .nav--plain {
     grid-template-columns: 1fr auto 1fr;
-    background: linear-gradient(to bottom, #000000aa 0%, #00000000 100%);
     backdrop-filter: none;
 
     .nav__left {
@@ -103,6 +102,14 @@
 
     .nav__links {
         grid-column: 3;
+
+        .nav__link {
+            color: #eee;
+
+            &:hover {
+                color: #fff;
+            }
+        }
     }
 }
 
@@ -169,6 +176,14 @@
 
     .nav__links {
         grid-column: 3;
+
+        .nav__link {
+            color: var(--text-dim);
+
+            &:hover {
+                color: var(--text-pri);
+            }
+        }
     }
 }
 
