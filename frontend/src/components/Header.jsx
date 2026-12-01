@@ -7,6 +7,7 @@ import { useModal } from "../contexts/ModelContext";
 import AddModel from "../modals/AddModel";
 import AddScene from "../modals/AddScene";
 import AddAlbum from "../modals/AddAlbum";
+import AddPost from "../modals/AddPost";
 
 // ─── Shared + dropdown ────────────────────────────────────────────────────────
 function AddDropdown() {
@@ -72,6 +73,16 @@ function AddDropdown() {
                         </span>
                         <span className={styles["add-menu__item-label"]}>Add Album</span>
                     </button>
+                    <button className={styles["add-menu__item"]} onClick={() => trigger("addPost")}>
+                        <span className={styles["add-menu__item-icon"]}>
+                            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M6.5 9.5 9.5 6.5" />
+                                <path d="M7 4.5l.8-.8a2.5 2.5 0 013.5 3.5l-.8.8" />
+                                <path d="M9 11.5l-.8.8a2.5 2.5 0 01-3.5-3.5l.8-.8" />
+                            </svg>
+                        </span>
+                        <span className={styles["add-menu__item-label"]}>Add Post</span>
+                    </button>
                 </div>
             </div>
 
@@ -79,12 +90,18 @@ function AddDropdown() {
             {modal?.type === "addScene" && <AddScene onClose={closeModal} />}
             {modal?.type === "addModel" && <AddModel onClose={closeModal} />}
             {modal?.type === "addAlbum" && <AddAlbum onClose={closeModal} />}
+            {modal?.type === "addPost" && (
+                <AddPost
+                    onClose={closeModal}
+                    onSuccess={() => window.dispatchEvent(new Event("post-added"))}
+                />
+            )}
         </>
     );
 }
 
 // ─── Header WITH search (Scenes / Models) ────────────────────────────────────
-export function HeaderWithSearch({ search = "", onSearchChange }) {
+export function HeaderWithSearch({ search = "", onSearchChange, placeholder = "Search…" }) {
     return (
         <nav className={`${styles["nav"]} ${styles["nav--search"]}`}>
             <Link to="/" className={styles["nav__logo-link"]}>
@@ -106,7 +123,7 @@ export function HeaderWithSearch({ search = "", onSearchChange }) {
                 <input
                     className={styles["nav__search"]}
                     type="search"
-                    placeholder="Search…"
+                    placeholder={placeholder}
                     value={search}
                     onChange={onSearchChange}
                 />
@@ -121,6 +138,9 @@ export function HeaderWithSearch({ search = "", onSearchChange }) {
                 </li>
                 <li className={styles["nav__link-item"]}>
                     <Link to="/gallery" className={styles["nav__link"]}>Gallery</Link>
+                </li>
+                <li className={styles["nav__link-item"]}>
+                    <Link to="/twitter" className={styles["nav__link"]}>Twitter</Link>
                 </li>
                 <li className={styles["nav__link-item"]}>
                     <AddDropdown />
@@ -151,6 +171,9 @@ export function HeaderPlain() {
                 </li>
                 <li className={styles["nav__link-item"]}>
                     <Link to="/gallery" className={styles["nav__link"]}>Gallery</Link>
+                </li>
+                <li className={styles["nav__link-item"]}>
+                    <Link to="/twitter" className={styles["nav__link"]}>Twitter</Link>
                 </li>
                 <li className={styles["nav__link-item"]}>
                     <AddDropdown />

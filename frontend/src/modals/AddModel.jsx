@@ -208,7 +208,7 @@ function SuccessScreen({ name }) {
 }
 
 // ─── Main modal ───────────────────────────────────────────────────────────────
-export default function AddModel({ onClose, onSuccess }) {
+export default function AddModel({ onClose, onSuccess, initialName = "", stay = false }) {
     const [step, setStep] = useState(0);
     const [submitting, setSubmitting] = useState(false);
     const [succeeded, setSucceeded] = useState(false);
@@ -227,7 +227,7 @@ export default function AddModel({ onClose, onSuccess }) {
     }, []);
 
     const [form, setForm] = useState({
-        name: "",
+        name: initialName,
         type: "",
         rank: "",
         tits: "",
@@ -293,7 +293,7 @@ export default function AddModel({ onClose, onSuccess }) {
             setSucceeded(true);
             setTimeout(() => {
                 handleClose();
-                navigate(`/model/${form.name}`);
+                if (!stay) navigate(`/model/${form.name}`);
             }, 2200);
         } catch (err) {
             setError(err.response?.data?.msg ?? err.message);

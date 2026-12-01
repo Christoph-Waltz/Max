@@ -1,0 +1,143 @@
+.media {
+  position: relative;
+  margin: 1.4em 0;
+  display: flex;
+  flex-direction: column;
+
+  &--s {
+    width: 35%;
+  }
+
+  &--m {
+    width: 55%;
+  }
+
+  &--l {
+    width: 80%;
+  }
+
+  &--full {
+    width: 100%;
+  }
+
+  &--left {
+    margin-right: auto;
+  }
+
+  &--center {
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  &--right {
+    margin-left: auto;
+  }
+
+  &__frame {
+    position: relative;
+    border-radius: 3px;
+    overflow: hidden;
+    line-height: 0;
+    border: 1px solid transparent;
+    transition: border-color 0.15s;
+
+    img,
+    video {
+      width: 100%;
+      height: auto;
+      display: block;
+      background: #111;
+    }
+  }
+
+  &:hover &__frame,
+  &--selected &__frame {
+    border-color: var(--border-hov);
+  }
+
+  &__tools {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    opacity: 0;
+    transition: opacity 0.15s;
+    line-height: 1;
+    pointer-events: none;
+
+    &-group {
+      display: flex;
+      border: 1px solid var(--border-hov);
+      border-radius: 4px;
+      overflow: hidden;
+      background: rgba(13, 13, 13, 0.85);
+    }
+
+    button {
+      padding: 5px 9px;
+      background: transparent;
+      border: none;
+      font-family: var(--font-body);
+      font-size: 11px;
+      letter-spacing: 0.4px;
+      color: var(--text-dim);
+      cursor: pointer;
+      transition: color 0.15s, background 0.15s;
+
+      &+button {
+        border-left: 1px solid var(--border);
+      }
+
+      &:hover {
+        color: var(--text-pri);
+      }
+
+      &.on {
+        background: var(--text-pri);
+        color: var(--bg);
+      }
+    }
+
+    &-remove {
+      margin-left: auto;
+      border: 1px solid var(--border-hov) !important;
+      border-radius: 4px;
+      background: rgba(13, 13, 13, 0.85) !important;
+
+      &:hover {
+        color: var(--text-rose) !important;
+      }
+    }
+  }
+
+  &:hover &__tools,
+  &--selected &__tools {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  &__caption {
+    margin-top: 8px;
+    width: 100%;
+    background: transparent;
+    border: none;
+    outline: none;
+    text-align: center;
+    font-family: var(--font-body);
+    font-size: 11pt;
+    font-style: italic;
+    color: var(--text-dim);
+
+    &::placeholder {
+      color: transparent;
+    }
+  }
+
+  &:hover &__caption::placeholder,
+  &--selected &__caption::placeholder {
+    color: var(--border-hov);
+  }
+}

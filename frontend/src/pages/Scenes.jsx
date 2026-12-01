@@ -82,28 +82,31 @@ function SceneCard({ scene, index = 0 }) {
   );
 }
 
-// ─── Tag chip ─────────────────────────────────────────────────────────────────
-function Chip({ value, active, onClick }) {
+// ─── Chip ─────────────────────────────────────────────────────────────────────
+function Chip({ label, active, onClick }) {
   return (
     <button
       className={`${styles["chip"]} ${active ? styles["chip--active"] : ""}`}
       onClick={onClick}
     >
-      {formatTag(value)}
+      {label}
     </button>
   );
 }
 
-// ─── Site pill ────────────────────────────────────────────────────────────────
-function SitePill({ value, active, onClick }) {
-  return (
-    <button
-      className={`${styles["site-pill"]} ${active ? styles["site-pill--active"] : ""}`}
-      onClick={onClick}
-    >
-      {value === "none" ? "All sites" : value}
-    </button>
-  );
+// Mouse wheel scrolls a chip row sideways
+function useWheelRow(ref, size) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const onWheel = e => {
+      if (el.scrollWidth <= el.clientWidth || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaY;
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [ref, size]);
 }
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
@@ -122,6 +125,9 @@ export default function ScenesPage() {
     const w = searchParams.get("production");
     return w ? w.split(",") : ["none"];
   });
+
+  const tagsRow = useRef(null);
+  const sitesRow = useRef(null);
 
   // ── Title work ─────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -151,6 +157,9 @@ export default function ScenesPage() {
     () => ["none", ...new Set(scenes.map(s => s.production).filter(Boolean))],
     [scenes]
   );
+
+  useWheelRow(tagsRow, allTagKeys.length);
+  useWheelRow(sitesRow, allSites.length);
 
   // ── Sync → URL ─────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -216,36 +225,50 @@ export default function ScenesPage() {
             </div>
           </div>
 
-          <div className={styles["masthead__divider"]} />
+          <div className={styles["panel"]}>
 
-          <div className={styles["masthead__row"]}>
-            <span className={styles["masthead__row-label"]}>Tags</span>
-            <div className={styles["masthead__row-chips"]}>
-              {allTagKeys.map(tag => (
+            <div className={styles["row"]}>
+              <span className={styles["lab"]}>Tags</span>
+              <div className={styles["pin"]}>
                 <Chip
-                  key={tag}
-                  value={tag}
-                  active={activeTags.includes(tag)}
-                  onClick={() => toggleFilter(tag, setActiveTags)}
+                  label="All"
+                  active={activeTags.includes("none")}
+                  onClick={() => toggleFilter("none", setActiveTags)}
                 />
-              ))}
+              </div>
+              <div className={styles["scroll"]} ref={tagsRow}>
+                {allTagKeys.filter(t => t !== "none").map(tag => (
+                  <Chip
+                    key={tag}
+                    label={formatTag(tag)}
+                    active={activeTags.includes(tag)}
+                    onClick={() => toggleFilter(tag, setActiveTags)}
+                  />
+                ))}
+              </div>
             </div>
-          </div>
 
-          <div className={styles["masthead__divider"]} />
-
-          <div className={styles["masthead__row"]}>
-            <span className={styles["masthead__row-label"]}>Sites</span>
-            <div className={`${styles["masthead__row-chips"]} ${styles["masthead__row-chips--scroll"]}`}>
-              {allSites.map(site => (
-                <SitePill
-                  key={site}
-                  value={site}
-                  active={activeWebsites.includes(site)}
-                  onClick={() => toggleFilter(site, setActiveWebsites)}
+            <div className={styles["row"]}>
+              <span className={styles["lab"]}>Sites</span>
+              <div className={styles["pin"]}>
+                <Chip
+                  label="All"
+                  active={activeWebsites.includes("none")}
+                  onClick={() => toggleFilter("none", setActiveWebsites)}
                 />
-              ))}
+              </div>
+              <div className={styles["scroll"]} ref={sitesRow}>
+                {allSites.filter(s => s !== "none").map(site => (
+                  <Chip
+                    key={site}
+                    label={site}
+                    active={activeWebsites.includes(site)}
+                    onClick={() => toggleFilter(site, setActiveWebsites)}
+                  />
+                ))}
+              </div>
             </div>
+
           </div>
 
         </div>

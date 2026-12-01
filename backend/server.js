@@ -7,6 +7,7 @@ import dotenv from "dotenv";
 import sceneRoutes from "./routes/scenes.js";
 import modelRoutes from "./routes/models.js";
 import albumRoutes from "./routes/albums.js";
+import novelRoutes from "./routes/novel.js";
 
 dotenv.config();
 
@@ -19,6 +20,7 @@ app.use("/api/storage", express.static("storage"));
 app.use("/api/scenes", sceneRoutes);
 app.use("/api/models", modelRoutes);
 app.use("/api/albums", albumRoutes);
+app.use("/api/novel", novelRoutes);
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
