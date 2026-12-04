@@ -143,6 +143,9 @@ export function HeaderWithSearch({ search = "", onSearchChange, placeholder = "S
                     <Link to="/twitter" className={styles["nav__link"]}>Twitter</Link>
                 </li>
                 <li className={styles["nav__link-item"]}>
+                    <Link to="/novel" className={styles["nav__link"]}>Novel</Link>
+                </li>
+                <li className={styles["nav__link-item"]}>
                     <AddDropdown />
                 </li>
             </ul>
@@ -174,6 +177,9 @@ export function HeaderPlain() {
                 </li>
                 <li className={styles["nav__link-item"]}>
                     <Link to="/twitter" className={styles["nav__link"]}>Twitter</Link>
+                </li>
+                <li className={styles["nav__link-item"]}>
+                    <Link to="/novel" className={styles["nav__link"]}>Novel</Link>
                 </li>
                 <li className={styles["nav__link-item"]}>
                     <AddDropdown />

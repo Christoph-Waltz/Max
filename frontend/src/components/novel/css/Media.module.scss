@@ -1,40 +1,17 @@
-.media {
-  position: relative;
-  margin: 1.4em 0;
-  display: flex;
+.item {
+  display: inline-flex;
   flex-direction: column;
-
-  &--s {
-    width: 35%;
-  }
-
-  &--m {
-    width: 55%;
-  }
-
-  &--l {
-    width: 80%;
-  }
-
-  &--full {
-    width: 100%;
-  }
-
-  &--left {
-    margin-right: auto;
-  }
-
-  &--center {
-    margin-left: auto;
-    margin-right: auto;
-  }
-
-  &--right {
-    margin-left: auto;
-  }
+  vertical-align: top;
+  box-sizing: border-box;
+  width: calc(var(--w) * 1%);
+  max-width: 100%;
+  padding: 0 4px;
+  margin: 6px 0;
+  text-align: left;
 
   &__frame {
     position: relative;
+    display: block;
     border-radius: 3px;
     overflow: hidden;
     line-height: 0;
@@ -63,10 +40,10 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    opacity: 0;
-    transition: opacity 0.15s;
     line-height: 1;
+    opacity: 0;
     pointer-events: none;
+    transition: opacity 0.15s;
 
     &-group {
       display: flex;
@@ -113,21 +90,46 @@
     }
   }
 
+  &__handle {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 18px;
+    height: 18px;
+    cursor: nwse-resize;
+    opacity: 0;
+    transition: opacity 0.15s;
+    background:
+      linear-gradient(135deg,
+        transparent 0 55%,
+        rgba(255, 255, 255, 0.85) 55% 62%,
+        transparent 62% 72%,
+        rgba(255, 255, 255, 0.85) 72% 79%,
+        transparent 79%);
+    filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.8));
+    touch-action: none;
+  }
+
   &:hover &__tools,
   &--selected &__tools {
     opacity: 1;
     pointer-events: auto;
   }
 
+  &:hover &__handle,
+  &--selected &__handle {
+    opacity: 1;
+  }
+
   &__caption {
-    margin-top: 8px;
+    margin-top: 6px;
     width: 100%;
     background: transparent;
     border: none;
     outline: none;
     text-align: center;
     font-family: var(--font-body);
-    font-size: 11pt;
+    font-size: 10.5pt;
     font-style: italic;
     color: var(--text-dim);
 

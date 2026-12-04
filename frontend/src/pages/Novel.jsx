@@ -13,8 +13,24 @@ import { UndoRedo, Dropcursor, Gapcursor, CharacterCount, Placeholder } from "@t
 import { HeaderPlain } from "../components/Header";
 import { Speech } from "../components/novel/speech";
 import { Media } from "../components/novel/media";
+import { Align } from "../components/novel/align";
+import { migrateDoc, insertMediaNodes } from "../components/novel/doc";
 import favicon from "../assets/favicon.png";
 import styles from "./css/Novel.module.scss";
+
+// Shown at the top of the sidebar. There is only one novel, so it lives here.
+const NOVEL_TITLE = "Novel";
+
+const ZOOMS = [50, 60, 70, 80, 90, 100, 110, 125, 150, 175, 200];
+const MAX_MEDIA_MB = 20;
+
+const readZoom = () => {
+    try {
+        const z = Number(localStorage.getItem("novel-zoom"));
+        return ZOOMS.includes(z) ? z : 100;
+    } catch { return 100; }
+};
+const stepZoom = (z, dir) => ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, ZOOMS.indexOf(z) + dir))];
 
 // One A4 page minus its 25.4mm margins, in CSS pixels. Only used for the "≈ pages" estimate.
 const PAGE_CONTENT_PX = ((297 - 2 * 25.4) * 96) / 25.4;
@@ -28,6 +44,14 @@ const titleOf = doc => {
     return heading?.content?.map(c => c.text ?? "").join("").trim() || "Untitled";
 };
 
+// Alignment buttons: label, tooltip, and the four text lines drawn in the icon
+const ALIGNS = [
+    ["left", "Align left", "Alt+Shift+L", [[2, 14], [2, 10], [2, 14], [2, 8]]],
+    ["center", "Align center", "Alt+Shift+E", [[2, 14], [4, 12], [2, 14], [5, 11]]],
+    ["right", "Align right", "Alt+Shift+R", [[2, 14], [6, 14], [2, 14], [8, 14]]],
+    ["justify", "Justify", "Alt+Shift+J", [[2, 14], [2, 14], [2, 14], [2, 14]]],
+];
+
 const safeCharacter = c => /^[a-z0-9]{1,12}$/i.test(c.id) && /^#[0-9a-f]{6}$/i.test(c.color);
 
 // ─── Editor for one chapter (remounted per chapter, so undo never crosses chapters) ──
@@ -36,6 +60,8 @@ function ChapterEditor({ chapter, characters, registerFlush, onSaved }) {
     const [uploading, setUploading] = useState(false);
     const [notice, setNotice] = useState("");
     const [pages, setPages] = useState(1);
+    const [zoom, setZoom] = useState(readZoom);
+    const [paperHeight, setPaperHeight] = useState(null);
 
     const dirty = useRef(false);
     const timer = useRef(null);
@@ -43,6 +69,9 @@ function ChapterEditor({ chapter, characters, registerFlush, onSaved }) {
     const uploadRef = useRef(null);
     const charsRef = useRef(characters);
     const fileInput = useRef(null);
+    const stageRef = useRef(null);
+    const sheetRef = useRef(null);
+    const lastWheel = useRef(0);
 
     useEffect(() => { charsRef.current = characters; }, [characters]);
 
@@ -53,14 +82,14 @@ function ChapterEditor({ chapter, characters, registerFlush, onSaved }) {
 
     const editor = useEditor({
         extensions: [
-            Document, Paragraph, Text, Bold, Italic, HorizontalRule,
+            Document, Paragraph, Text, Bold, Italic, HorizontalRule, Align,
             Heading.configure({ levels: [1] }),
             Dropcursor, Gapcursor, UndoRedo, CharacterCount,
             Placeholder.configure({ placeholder: "Start writing…" }),
             Speech.configure({ characterIds: () => charsRef.current.map(c => c.id) }),
             Media,
         ],
-        content: chapter.content,
+        content: migrateDoc(chapter.content),
         autofocus: "end",
         editorProps: {
             attributes: { class: styles["prose"], spellcheck: "true" },
@@ -124,26 +153,30 @@ function ChapterEditor({ chapter, characters, registerFlush, onSaved }) {
         return () => window.removeEventListener("beforeunload", onUnload);
     }, []);
 
-    // ── Media upload (button, drag-and-drop, paste) ───────────────────────────
+    // ── Media upload (button, drag-and-drop, paste): up to 20 MB each, several land in one row ──
     const upload = useCallback(async (fileList, pos) => {
-        const files = [...fileList].filter(f => /^(image|video)\//.test(f.type));
+        const picked = [...fileList].filter(f => /^(image|video)\//.test(f.type));
+        if (!picked.length) return;
+
+        const files = picked.filter(f => f.size <= MAX_MEDIA_MB * 1024 * 1024);
+        const skipped = picked.filter(f => !files.includes(f)).map(f => f.name);
+        setNotice(skipped.length ? `Over ${MAX_MEDIA_MB} MB, not added: ${skipped.join(", ")}` : "");
         if (!files.length) return;
+
         setUploading(true);
-        setNotice("");
+        const width = files.length === 1 ? 55 : files.length === 2 ? 49 : 32;
+        const nodes = [];
         try {
-            let at = pos;
             for (const file of files) {
                 const fd = new FormData();
                 fd.append("file", file);
                 const { data } = await axios.post("/api/novel/media", fd);
-                const node = { type: "media", attrs: { src: data.src, kind: data.kind } };
-                const chain = editor.chain().focus();
-                (at != null ? chain.insertContentAt(at, node) : chain.insertContent(node)).run();
-                at = undefined;
+                nodes.push({ type: "media", attrs: { src: data.src, kind: data.kind, width } });
             }
         } catch (err) {
             setNotice(err.response?.data?.msg ?? "Upload failed");
         } finally {
+            if (nodes.length) insertMediaNodes(editor, nodes, pos);
             setUploading(false);
         }
     }, [editor]);
@@ -160,6 +193,35 @@ function ChapterEditor({ chapter, characters, registerFlush, onSaved }) {
         return () => ro.disconnect();
     }, [editor]);
 
+    // ── Zoom: only the page is scaled, never the whole screen ─────────────────
+    useEffect(() => {
+        try { localStorage.setItem("novel-zoom", String(zoom)); } catch { /* storage unavailable */ }
+    }, [zoom]);
+
+    useEffect(() => {
+        const stage = stageRef.current;
+        if (!stage) return;
+        const onWheel = e => {
+            if (!e.ctrlKey) return;
+            e.preventDefault();
+            const now = Date.now();
+            if (now - lastWheel.current < 90) return;
+            lastWheel.current = now;
+            setZoom(z => stepZoom(z, e.deltaY < 0 ? 1 : -1));
+        };
+        stage.addEventListener("wheel", onWheel, { passive: false });
+        return () => stage.removeEventListener("wheel", onWheel);
+    }, []);
+
+    // the sheet is scaled with a transform, so its box must be sized by hand
+    useEffect(() => {
+        const sheet = sheetRef.current;
+        if (!sheet || typeof ResizeObserver === "undefined") return;
+        const ro = new ResizeObserver(([entry]) => setPaperHeight(entry.borderBoxSize?.[0]?.blockSize ?? sheet.offsetHeight));
+        ro.observe(sheet);
+        return () => ro.disconnect();
+    }, []);
+
     // ── Toolbar state ─────────────────────────────────────────────────────────
     const tb = useEditorState({
         editor,
@@ -167,10 +229,9 @@ function ChapterEditor({ chapter, characters, registerFlush, onSaved }) {
             heading: e.isActive("heading"),
             bold: e.isActive("bold"),
             italic: e.isActive("italic"),
+            align: e.state.selection.$from.parent.attrs.textAlign ?? "left",
             speakers: Object.fromEntries(charsRef.current.map(c => [c.id, e.isActive("speech", { character: c.id })])),
             speaking: e.isActive("speech"),
-            canUndo: e.can().undo(),
-            canRedo: e.can().redo(),
             words: e.storage.characterCount.words(),
         } : null,
     });
@@ -199,6 +260,23 @@ function ChapterEditor({ chapter, characters, registerFlush, onSaved }) {
                         onClick={run(c => c.toggleItalic())} title="Italic (Ctrl+I)"><i>I</i></button>
                     <button className={styles["tool"]} onMouseDown={keep}
                         onClick={run(c => c.setHorizontalRule())} title="Scene break">* * *</button>
+                </div>
+
+                <div className={styles["toolbar__group"]}>
+                    {ALIGNS.map(([value, label, key, lines]) => (
+                        <button
+                            key={value}
+                            className={`${styles["tool"]} ${styles["tool--icon"]} ${tb?.align === value ? styles["tool--on"] : ""}`}
+                            onMouseDown={keep}
+                            onClick={run(c => c.setAlign(value))}
+                            title={`${label} (${key})`}
+                            aria-label={label}
+                        >
+                            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
+                                {lines.map(([x1, x2], i) => <line key={i} x1={x1} x2={x2} y1={3 + i * 3.3} y2={3 + i * 3.3} />)}
+                            </svg>
+                        </button>
+                    ))}
                 </div>
 
                 <div className={styles["toolbar__group"]}>
@@ -233,14 +311,34 @@ function ChapterEditor({ chapter, characters, registerFlush, onSaved }) {
                         hidden
                         onChange={e => { upload(e.target.files); e.target.value = ""; }}
                     />
-                    <button className={styles["tool"]} onMouseDown={keep} onClick={run(c => c.undo())} disabled={!tb?.canUndo} title="Undo">Undo</button>
-                    <button className={styles["tool"]} onMouseDown={keep} onClick={run(c => c.redo())} disabled={!tb?.canRedo} title="Redo">Redo</button>
+                </div>
+
+                <div className={styles["toolbar__group"]}>
+                    <button className={`${styles["tool"]} ${styles["tool--icon"]}`} onClick={() => setZoom(z => stepZoom(z, -1))} disabled={zoom === ZOOMS[0]}
+                        title="Zoom out (Ctrl + scroll)" aria-label="Zoom out">−</button>
+                    <button className={`${styles["tool"]} ${styles["tool--zoom"]}`} onClick={() => setZoom(100)} title="Back to 100%">{zoom}%</button>
+                    <button className={`${styles["tool"]} ${styles["tool--icon"]}`} onClick={() => setZoom(z => stepZoom(z, 1))} disabled={zoom === ZOOMS.at(-1)}
+                        title="Zoom in (Ctrl + scroll)" aria-label="Zoom in">+</button>
                 </div>
             </div>
 
-            <div className={styles["stage"]}>
-                <div className={styles["sheet"]} data-novel-sheet>
-                    <EditorContent editor={editor} />
+            <div className={styles["stage"]} ref={stageRef}>
+                <div
+                    className={styles["paper"]}
+                    style={{
+                        width: `calc(210mm * ${zoom / 100})`,
+                        minHeight: `calc(297mm * ${zoom / 100})`,
+                        height: paperHeight ? paperHeight * (zoom / 100) : undefined,
+                    }}
+                >
+                    <div
+                        className={styles["sheet"]}
+                        ref={sheetRef}
+                        style={{ transform: `scale(${zoom / 100})` }}
+                        data-novel-sheet
+                    >
+                        <EditorContent editor={editor} />
+                    </div>
                 </div>
             </div>
 
@@ -260,7 +358,6 @@ function ChapterEditor({ chapter, characters, registerFlush, onSaved }) {
 // ─── Page ─────────────────────────────────────────────────────────────────────
 export default function NovelPage() {
     const [searchParams, setSearchParams] = useSearchParams();
-    const [novel, setNovel] = useState(null);
     const [chapters, setChapters] = useState([]);
     const [characters, setCharacters] = useState([]);
     const [chapter, setChapter] = useState(null);
@@ -284,8 +381,11 @@ export default function NovelPage() {
         const controller = new AbortController();
         axios.get("/api/novel", { signal: controller.signal })
             .then(res => {
-                setNovel(res.data.novel);
-                setCharacters(res.data.novel.characters);
+                if (!Array.isArray(res.data.characters) || !Array.isArray(res.data.chapters)) {
+                    setError("The server is out of date. Update the novel files in the backend and restart it.");
+                    return;
+                }
+                setCharacters(res.data.characters);
                 setChapters(res.data.chapters);
             })
             .catch(err => { if (!axios.isCancel(err)) setError(err.message); });
@@ -331,7 +431,7 @@ export default function NovelPage() {
         setCharacters(next);
         clearTimeout(charTimer.current);
         if (next.some(c => !c.name.trim())) return;
-        charTimer.current = setTimeout(() => axios.patch("/api/novel", { characters: next }).catch(() => { }), 600);
+        charTimer.current = setTimeout(() => axios.put("/api/novel/characters", { characters: next }).catch(() => { }), 600);
     };
 
     const editCharacter = (id, patch) => updateCharacters(characters.map(c => c.id === id ? { ...c, ...patch } : c));
@@ -350,7 +450,7 @@ export default function NovelPage() {
 
                 {/* ══════════════════════════════════ SIDEBAR */}
                 <aside className={styles["side"]}>
-                    <h1 className={styles["side__title"]}>{novel?.title ?? "Novel"}</h1>
+                    <h1 className={styles["side__title"]}>{NOVEL_TITLE}</h1>
 
                     <section className={styles["side__section"]}>
                         <div className={styles["side__head"]}>
